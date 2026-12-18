@@ -102,6 +102,7 @@ export class FoveationRenderer {
   private memory: MemoryParams;
   private lensMode: LensMode = 'retina';
   private splitPos = 0.5;
+  private currentCurvature = 0;
 
   private readonly telemetryGrid = new TelemetryMemoryGrid(48, 30);
   private lastTelemetryTime = 0;
@@ -130,6 +131,7 @@ export class FoveationRenderer {
     this.canvas = canvas;
     this.optical = { ...initialOptical };
     this.memory = { ...initialMemory };
+    this.currentCurvature = initialOptical.curvedRetina ? initialOptical.retinalCurvature : 0;
     this.onTelemetry = onTelemetry;
 
     const gl = canvas.getContext('webgl2', {
@@ -205,6 +207,7 @@ export class FoveationRenderer {
       uConeLossStrength: gl.getUniformLocation(this.compositeProgram, 'uConeLossStrength'),
       uRodPurkinjeShift: gl.getUniformLocation(this.compositeProgram, 'uRodPurkinjeShift'),
       uPeripheralCrowding: gl.getUniformLocation(this.compositeProgram, 'uPeripheralCrowding'),
+      uRetinalCurvature: gl.getUniformLocation(this.compositeProgram, 'uRetinalCurvature'),
       uMemoryEnabled: gl.getUniformLocation(this.compositeProgram, 'uMemoryEnabled'),
       uLensMode: gl.getUniformLocation(this.compositeProgram, 'uLensMode'),
       uSplitPos: gl.getUniformLocation(this.compositeProgram, 'uSplitPos'),
@@ -557,8 +560,21 @@ export class FoveationRenderer {
     gl.uniform1f(this.uComp.uE2BlueYellow, this.optical.e2BlueYellow);
     gl.uniform1f(this.uComp.uBlurScale, this.optical.blurScale);
     gl.uniform1f(this.uComp.uConeLossStrength, this.optical.coneLossStrength);
+    // Smoothly morph screen curvature between flat (0) and spherical retinal dome
+    const targetCurv = this.optical.curvedRetina ? this.optical.retinalCurvature : 0;
+    if (dt > 0.0005) {
+      const alpha = 1 - Math.exp(-dt * 9.5);
+      this.currentCurvature += (targetCurv - this.currentCurvature) * alpha;
+      if (Math.abs(targetCurv - this.currentCurvature) < 0.0008) {
+        this.currentCurvature = targetCurv;
+      }
+    } else {
+      this.currentCurvature = targetCurv;
+    }
+
     gl.uniform1f(this.uComp.uRodPurkinjeShift, this.optical.rodPurkinjeShift);
     gl.uniform1f(this.uComp.uPeripheralCrowding, this.optical.peripheralCrowding);
+    gl.uniform1f(this.uComp.uRetinalCurvature, this.currentCurvature);
 
     gl.uniform1i(this.uComp.uMemoryEnabled, this.memory.enabled ? 1 : 0);
     gl.uniform1i(this.uComp.uLensMode, lensModeToInt(this.lensMode));

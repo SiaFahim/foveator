@@ -23,6 +23,10 @@ export interface OpticalParams {
   rodPurkinjeShift: number;
   /** Subtle V1/V2 metameric peripheral crowding / spatial pooling jitter (0.0 .. 1.0) */
   peripheralCrowding: number;
+  /** Transform flat screen geometry into a gaze-centered curved spherical retina */
+  curvedRetina: boolean;
+  /** Curvature strength of the spherical retinal dome projection (0.0 .. 1.0, default 0.72) */
+  retinalCurvature: number;
   /** Active preset label */
   preset: OpticalPresetId;
 }
@@ -100,7 +104,10 @@ export interface GazeFrameInfo {
   errorMessage: string | null;
 }
 
-export const OPTICAL_PRESETS: Record<Exclude<OpticalPresetId, 'custom'>, Omit<OpticalParams, 'preset'>> = {
+export const OPTICAL_PRESETS: Record<
+  Exclude<OpticalPresetId, 'custom'>,
+  Omit<OpticalParams, 'preset' | 'curvedRetina' | 'retinalCurvature'>
+> = {
   biological: {
     fovDegrees: 46,
     e2Spatial: 2.3,
@@ -145,6 +152,8 @@ export const OPTICAL_PRESETS: Record<Exclude<OpticalPresetId, 'custom'>, Omit<Op
 
 export const DEFAULT_OPTICAL_PARAMS: OpticalParams = {
   ...OPTICAL_PRESETS.biological,
+  curvedRetina: false,
+  retinalCurvature: 0.72,
   preset: 'biological',
 };
 

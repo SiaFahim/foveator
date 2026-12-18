@@ -5,6 +5,7 @@ import {
   computeOpponentChromaGains,
   corticalMagnification,
   TelemetryMemoryGrid,
+  warpRetinalUv,
 } from '../visionMath';
 import { DEFAULT_MEMORY_PARAMS, DEFAULT_OPTICAL_PARAMS } from '../../types/foveator';
 
@@ -55,6 +56,38 @@ describe('Human Retinal Vision Math', () => {
     expect(savedPct).toBeGreaterThan(75);
     expect(savedPct).toBeLessThan(99);
     expect(computeLiveSpatialLod(0, 2.3, 1.0)).toBe(0);
+  });
+
+  it('curves screen geometry around the live fovea while keeping the fovea 1:1 undistorted', () => {
+    const aspect = 16 / 9;
+
+    // Flat curvature (0) is an exact identity transform
+    const flat = warpRetinalUv(0.8, 0.2, 0.3, 0.6, aspect, 0);
+    expect(flat.u).toBeCloseTo(0.8, 6);
+    expect(flat.v).toBeCloseTo(0.2, 6);
+
+    // At the live fovea, warped UV is pinned 1:1 regardless of curvature
+    const atFovea = warpRetinalUv(0.24, 0.34, 0.24, 0.34, aspect, 0.85);
+    expect(atFovea.u).toBeCloseTo(0.24, 6);
+    expect(atFovea.v).toBeCloseTo(0.34, 6);
+    expect(atFovea.inBounds).toBe(true);
+
+    // Peripheral pixels map monotonically further into the source plane (spherical dome wrap)
+    const mid = warpRetinalUv(0.75, 0.5, 0.5, 0.5, aspect, 0.72);
+    const farEdge = warpRetinalUv(0.98, 0.5, 0.5, 0.5, aspect, 0.72);
+    const farCorner = warpRetinalUv(0.95, 0.95, 0.5, 0.5, aspect, 0.72);
+    expect(mid.u).toBeGreaterThan(0.75);
+    expect(farEdge.u).toBeGreaterThan(mid.u);
+    expect(farEdge.inBounds).toBe(false);
+    // Corners bow further inward than edge midpoints (signature of spherical dome curvature)
+    expect(farCorner.u).toBeGreaterThan(warpRetinalUv(0.95, 0.5, 0.5, 0.5, aspect, 0.72).u);
+    expect(farCorner.inBounds).toBe(false);
+
+    // Off-center gaze leaves near edge open while curving the far opposite edge inward
+    const nearLeft = warpRetinalUv(0.05, 0.5, 0.15, 0.5, aspect, 0.72);
+    const farRight = warpRetinalUv(0.95, 0.5, 0.15, 0.5, aspect, 0.72);
+    expect(nearLeft.inBounds).toBe(true);
+    expect(farRight.inBounds).toBe(false);
   });
 });
 

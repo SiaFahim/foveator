@@ -48,6 +48,16 @@
   box-shadow: 0 28px 90px rgb(0 0 0 / 0.78);
   overflow: hidden;
   touch-action: none;
+
+  @media (prefers-reduced-motion: no-preference) {
+    transition: border-color 0.28s ease, box-shadow 0.28s ease, background-color 0.28s ease;
+  }
+}
+
+.stage-frame--curved {
+  border-color: transparent;
+  background: var(--bg-void);
+  box-shadow: none;
 }
 
 .retina-canvas {
@@ -444,6 +454,13 @@
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--text-muted);
+}
+
+.lab-switch-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
 }
 
 .preset-grid {

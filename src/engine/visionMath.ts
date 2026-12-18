@@ -20,6 +20,48 @@ export function computeEccentricityDeg(
 }
 
 /**
+ * Fovea-centered spherical retinal dome inverse projection (flat screen UV -> source scene UV).
+ * Models projecting a flat visual plane onto a concave hemispherical retina tangent to the gaze point:
+ *   r_src = r * (1 + a * r^2 + b * r^4)   (smooth singularity-free approximation of tan(k*r)/k)
+ * - Exact 1:1 conformal scale at the fovea (r = 0 -> warped == gaze)
+ * - Monotonic, C-infinity smooth peripheral spherical wrap around the live visual axis
+ */
+export function warpRetinalUv(
+  x: number,
+  y: number,
+  gazeX: number,
+  gazeY: number,
+  aspect: number,
+  curvature: number
+): { u: number; v: number; radialDist: number; inBounds: boolean } {
+  const safeAspect = Math.max(0.001, aspect);
+  const dx = x - gazeX;
+  const dyIso = (y - gazeY) / safeAspect;
+  const r = Math.hypot(dx, dyIso);
+  const c = Math.max(0, Math.min(1, curvature));
+
+  if (c <= 0.0001 || r <= 1e-6) {
+    return {
+      u: x,
+      v: y,
+      radialDist: r,
+      inBounds: x >= 0 && x <= 1 && y >= 0 && y <= 1,
+    };
+  }
+
+  const r2 = r * r;
+  const scale = 1 + 0.68 * c * r2 + 0.36 * c * r2 * r2;
+  const u = gazeX + dx * scale;
+  const v = gazeY + dyIso * scale * safeAspect;
+  return {
+    u,
+    v,
+    radialDist: r,
+    inBounds: u >= 0 && u <= 1 && v >= 0 && v <= 1,
+  };
+}
+
+/**
  * Rovamo & Virsu / Strasburger cortical magnification factor M(e) / M0 = 1 / (1 + e / E2).
  */
 export function corticalMagnification(eccDeg: number, e2Spatial: number): number {

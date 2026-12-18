@@ -20,6 +20,9 @@ Foveator transforms any image (uploaded, dropped, pasted, or loaded via URL) int
   - **Blue–Yellow ($S - \frac{L+M}{2}$)**: More gradual S-cone persistence into near periphery ($E_{2,BY} \approx 7.4^\circ$).
   - **Scotopic Rod Shift (Purkinje Effect)**: Subtle peripheral luminance shift toward rod spectral sensitivity ($V'(\lambda) \approx 498\text{ nm}$).
 - **Bouma's Law Radial Crowding**: World-locked, radially elongated receptive-field pooling in peripheral vision with zero temporal swimming.
+- **Curved Spherical Retinal Screen (`C`)**: Optional gaze-centered spherical dome projection that bends the display geometry around your live foveal apex (1:1 conformal tangent plane at the fovea, smooth peripheral spherical wrap, anti-aliased optical rim, and concave depth shading) while keeping Perceptual Scene Memory locked to world coordinates.
+
+![Foveator curved spherical retinal screen centered on live fovea](docs/curved-retina.webp)
 
 ### 2. Perceptual Scene Memory (Saccadic Reconstruction)
 Toggle **Scene Memory** (`M`) to simulate how the brain builds a smooth internal world model across saccades from a fixed observer point of view:
@@ -52,6 +55,7 @@ Toggle **Scene Memory** (`M`) to simulate how the brain builds a smooth internal
 | `R` | Reset POV / Clear Scene Memory |
 | `G` | Toggle Webcam Eye Gaze |
 | `T` | Toggle Free-Flow Pointer + Gaze Co-Calibration |
+| `C` | Toggle Curved Spherical Retinal Screen |
 | `1` / `2` / `3` / `4` | Switch Lens (`Retina` / `Memory Map` / `Split` / `Raw`) |
 | `H` | Toggle Zen Mode (Hide / Show HUD) |
 | `⌘V` / `Ctrl+V` | Paste image or direct image URL |

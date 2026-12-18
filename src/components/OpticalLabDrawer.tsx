@@ -93,12 +93,17 @@ export function OpticalLabDrawer({
 }: OpticalLabDrawerProps) {
   if (!open) return null;
 
-  const setOptField = <K extends keyof Omit<OpticalParams, 'preset'>>(key: K, val: number) => {
+  const setOptField = <
+    K extends keyof Omit<OpticalParams, 'preset' | 'curvedRetina' | 'retinalCurvature'>
+  >(
+    key: K,
+    val: number
+  ) => {
     onUpdateOptical({ ...optical, [key]: val, preset: 'custom' });
   };
 
   const applyPreset = (id: Exclude<OpticalPresetId, 'custom'>) => {
-    onUpdateOptical({ ...OPTICAL_PRESETS[id], preset: id });
+    onUpdateOptical({ ...optical, ...OPTICAL_PRESETS[id], preset: id });
   };
 
   return (
@@ -234,6 +239,44 @@ export function OpticalLabDrawer({
 
         <hr className="lab-divider" />
 
+        {/* Spherical Retinal Screen Geometry */}
+        <section className="lab-section" aria-label="Curved retinal screen geometry">
+          <div className="lab-section__header">
+            <h3 className="lab-section__label">Retinal Screen Geometry</h3>
+            <label className="lab-switch-inline">
+              <span className="mono" style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>
+                {optical.curvedRetina ? 'CURVED' : 'FLAT'}
+              </span>
+              <input
+                type="checkbox"
+                checked={optical.curvedRetina}
+                onChange={(e) =>
+                  onUpdateOptical({ ...optical, curvedRetina: e.target.checked })
+                }
+                {...({ switch: '' } as Record<string, string>)}
+              />
+            </label>
+          </div>
+          <OpticalSlider
+            label="Spherical Retinal Curvature"
+            value={optical.curvedRetina ? optical.retinalCurvature : 0}
+            min={0}
+            max={1.0}
+            step={0.02}
+            displayValue={`${Math.round((optical.curvedRetina ? optical.retinalCurvature : 0) * 100)}%`}
+            hint="Curves the screen into a concave retinal dome tangent to your live fovea (C)."
+            onChange={(v) =>
+              onUpdateOptical({
+                ...optical,
+                curvedRetina: v > 0.01,
+                retinalCurvature: v > 0.01 ? v : optical.retinalCurvature,
+              })
+            }
+          />
+        </section>
+
+        <hr className="lab-divider" />
+
         {/* Perceptual Scene Memory Tuning */}
         <section className="lab-section" aria-label="Perceptual scene memory settings">
           <div className="lab-section__header">
@@ -299,6 +342,7 @@ export function OpticalLabDrawer({
             <li><span>Reset POV / Clear Memory</span><span className="kbd">R</span></li>
             <li><span>Toggle Camera Eye Gaze</span><span className="kbd">G</span></li>
             <li><span>Pointer + Gaze Free-Flow Train</span><span className="kbd">T</span></li>
+            <li><span>Toggle Curved Retinal Screen</span><span className="kbd">C</span></li>
             <li><span>Lens: Retina / Map / Split / Raw</span><span className="kbd">1–4</span></li>
             <li><span>Hide / Show HUD</span><span className="kbd">H</span></li>
             <li><span>Paste image or URL</span><span className="kbd">⌘V</span></li>

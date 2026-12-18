@@ -455,6 +455,22 @@ export function App() {
     setReticleMode((prev) => (prev === 'off' ? 'minimal' : prev === 'minimal' ? 'zones' : 'off'));
   }, []);
 
+  const handleToggleCurvedRetina = useCallback(() => {
+    setOptical((prev) => {
+      const nextCurved = !prev.curvedRetina;
+      setLiveAnnouncement(
+        nextCurved
+          ? 'Curved spherical retinal screen geometry enabled'
+          : 'Flat planar screen geometry restored'
+      );
+      return {
+        ...prev,
+        curvedRetina: nextCurved,
+        retinalCurvature: nextCurved && prev.retinalCurvature < 0.15 ? 0.72 : prev.retinalCurvature,
+      };
+    });
+  }, []);
+
   const handleExportSnapshot = useCallback(() => {
     const renderer = rendererRef.current;
     if (!renderer) return;
@@ -629,6 +645,8 @@ export function App() {
         void handleSelectInputMode(inputModeRef.current === 'pointer' ? 'gaze' : 'pointer');
       } else if (key === 't') {
         void handleSelectInputMode(inputModeRef.current === 'co-train' ? 'gaze' : 'co-train');
+      } else if (key === 'c') {
+        handleToggleCurvedRetina();
       } else if (key === '1') {
         setLensMode('retina');
       } else if (key === '2') {
@@ -653,7 +671,7 @@ export function App() {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
     };
-  }, [calibOpen, handleResetMemory, handleSelectInputMode, importOpen]);
+  }, [calibOpen, handleResetMemory, handleSelectInputMode, handleToggleCurvedRetina, importOpen]);
 
   // Canvas pointer & touch movement (drives fovea in Pointer and Pointer+Gaze Co-Train modes)
   const handleStagePointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
@@ -735,7 +753,9 @@ export function App() {
         ) : (
           <div
             ref={frameRef}
-            className="stage-frame"
+            className={`stage-frame ${
+              optical.curvedRetina && lensMode !== 'original' ? 'stage-frame--curved' : ''
+            }`}
             style={{ width: frameSize.width, height: frameSize.height }}
             onPointerMove={handleStagePointerMove}
             onPointerDown={handleStagePointerMove}
@@ -822,6 +842,7 @@ export function App() {
         memoryCoveragePct={telemetry.memoryCoveragePct}
         lensMode={lensMode}
         reticleMode={reticleMode}
+        curvedRetina={optical.curvedRetina}
         labOpen={labOpen}
         onSelectInputMode={(mode) => void handleSelectInputMode(mode)}
         onOpenCalibration={() => setCalibOpen(true)}
@@ -829,6 +850,7 @@ export function App() {
         onResetMemory={handleResetMemory}
         onSelectLens={setLensMode}
         onCycleReticle={handleCycleReticle}
+        onToggleCurved={handleToggleCurvedRetina}
         onToggleLab={() => setLabOpen((prev) => !prev)}
       />
 

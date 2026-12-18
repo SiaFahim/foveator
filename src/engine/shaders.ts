@@ -218,6 +218,7 @@ uniform float uBlurScale;
 uniform float uConeLossStrength;
 uniform float uRodPurkinjeShift;
 uniform float uPeripheralCrowding;
+uniform float uRetinalCurvature;
 
 uniform int uMemoryEnabled;
 uniform int uLensMode; // 0 = retina, 1 = memory-map, 2 = split, 3 = original
@@ -400,41 +401,109 @@ vec3 renderMemoryMap(vec2 uv, float eccDeg, float liveQuality, vec4 mem) {
   return clamp(col, 0.0, 1.0);
 }
 
+// Fovea-centered spherical retinal dome inverse projection (flat screen UV -> curved retina scene UV)
+vec2 warpRetinalDome(vec2 screenUv, vec2 gazeUv, float aspect, float curvature, out float radialIso) {
+  vec2 deltaIso = screenUv - gazeUv;
+  deltaIso.y /= max(aspect, 0.001);
+  radialIso = length(deltaIso);
+  if (curvature <= 0.0005) {
+    return screenUv;
+  }
+  float r2 = radialIso * radialIso;
+  float scale = 1.0 + 0.68 * curvature * r2 + 0.36 * curvature * r2 * r2;
+  return vec2(gazeUv.x + deltaIso.x * scale, gazeUv.y + deltaIso.y * scale * aspect);
+}
+
 void main() {
-  // Original mode
+  // Pure Original mode (always flat ground truth)
   if (uLensMode == 3) {
     fragColor = vec4(texture(uPyramid0, vUv).rgb, 1.0);
     return;
   }
 
-  vec2 deltaIso = vUv - uGaze;
-  deltaIso.y /= max(uAspect, 0.001);
-  float eccDeg = length(deltaIso) * uFovDeg;
-
-  float liveLod = clamp(log2(1.0 + pow(eccDeg / max(0.25, uE2Spatial), 1.18) * max(0.1, uBlurScale) * 1.6), 0.0, 6.0);
-  float liveQuality = clamp(1.0 - liveLod / 6.0, 0.0, 1.0);
-  vec4 mem = texture(uMemoryTex, vUv);
-
-  if (uLensMode == 1) {
-    fragColor = vec4(renderMemoryMap(vUv, eccDeg, liveQuality, mem), 1.0);
-    return;
-  }
-
+  // Split mode: left side remains flat uncompressed planar screen for direct geometric comparison
   if (uLensMode == 2 && vUv.x < uSplitPos) {
     fragColor = vec4(texture(uPyramid0, vUv).rgb, 1.0);
     return;
   }
 
-  vec3 retinaSrgb = renderRetina(vUv, deltaIso, eccDeg, liveQuality, mem);
+  float curv = clamp(uRetinalCurvature, 0.0, 1.0);
+  float screenRadialIso = 0.0;
+  vec2 sampleUv = warpRetinalDome(vUv, uGaze, uAspect, curv, screenRadialIso);
+
+  // Compute smooth anti-aliased boundary of the curved retinal surface in UV space
+  vec2 fw = max(fwidth(sampleUv), vec2(0.0005));
+  vec2 edgeDist = min(sampleUv, 1.0 - sampleUv);
+  vec2 edgePx = edgeDist / fw;
+  float minEdgePx = min(edgePx.x, edgePx.y);
+  float insideMask = curv > 0.001 ? smoothstep(-0.75, 0.85, minEdgePx) : 1.0;
+
+  // Deep matte obsidian void outside the curved retinal screen boundary
+  const vec3 VOID_BG = vec3(0.0275, 0.0314, 0.0392); // #07080A
+
+  if (insideMask <= 0.001) {
+    // Subtle outer optical bezel highlight right outside the curved edge
+    float outerRim = smoothstep(-2.4, -0.5, minEdgePx) * smoothstep(0.4, -0.8, minEdgePx);
+    vec3 voidCol = VOID_BG + vec3(0.14, 0.15, 0.18) * outerRim * curv;
+    if (uLensMode == 2) {
+      float pxDist = abs(vUv.x - uSplitPos) * uImageSize.x;
+      if (pxDist < 1.25) {
+        voidCol = mix(voidCol, vec3(0.94, 0.66, 0.24), 0.85);
+      }
+    }
+    fragColor = vec4(voidCol, 1.0);
+    return;
+  }
+
+  // Eccentricity along the curved retinal arc from the live foveal apex
+  vec2 deltaIso = sampleUv - uGaze;
+  deltaIso.y /= max(uAspect, 0.001);
+  // On the curved hemisphere, arc eccentricity smoothly compresses at extreme tangent angles
+  float rawEccDeg = length(deltaIso) * uFovDeg;
+  float screenEccDeg = screenRadialIso * uFovDeg;
+  float eccDeg = mix(rawEccDeg, screenEccDeg, curv * 0.55);
+
+  float liveLod = clamp(log2(1.0 + pow(eccDeg / max(0.25, uE2Spatial), 1.18) * max(0.1, uBlurScale) * 1.6), 0.0, 6.0);
+  float liveQuality = clamp(1.0 - liveLod / 6.0, 0.0, 1.0);
+  vec4 mem = texture(uMemoryTex, clamp(sampleUv, vec2(0.0005), vec2(0.9995)));
+
+  vec3 outColor;
+  if (uLensMode == 1) {
+    outColor = renderMemoryMap(sampleUv, eccDeg, liveQuality, mem);
+    // Subtle curved spherical coordinate grid lines in Memory Map mode when curved
+    if (curv > 0.02) {
+      vec2 grid = abs(fract(sampleUv * vec2(12.0, 7.0)) - 0.5);
+      float gLine = 1.0 - smoothstep(0.0, 0.032, min(grid.x, grid.y));
+      outColor += vec3(0.55, 0.72, 0.88) * gLine * 0.14 * curv;
+    }
+  } else {
+    outColor = renderRetina(sampleUv, deltaIso, eccDeg, liveQuality, mem);
+  }
+
+  // Subtle physical Stiles-Crawford / concave retinal dome depth shading + machined curved bezel rim
+  if (curv > 0.001) {
+    float domeShade = 1.0 - 0.17 * curv * smoothstep(0.16, 0.92, screenRadialIso);
+    outColor *= domeShade;
+
+    // Fine 1.3px machined optical glass rim along the curved viewport border
+    float bezelLine = (1.0 - smoothstep(0.0, 1.45, abs(minEdgePx - 0.6))) * curv;
+    // Gently warm the curved rim where the fovea sits closest to an edge
+    float foveaProximity = 1.0 - smoothstep(0.08, 0.45, screenRadialIso);
+    vec3 rimTint = mix(vec3(0.42, 0.45, 0.52), vec3(0.94, 0.68, 0.28), foveaProximity * 0.7);
+    outColor = mix(outColor, rimTint, bezelLine * 0.48);
+
+    // Composite cleanly over matte obsidian void along anti-aliased curve edge
+    outColor = mix(VOID_BG, outColor, insideMask);
+  }
 
   if (uLensMode == 2) {
     // Crisp 1px optical divider seam
     float pxDist = abs(vUv.x - uSplitPos) * uImageSize.x;
     if (pxDist < 1.25) {
-      retinaSrgb = mix(retinaSrgb, vec3(0.94, 0.66, 0.24), 0.85);
+      outColor = mix(outColor, vec3(0.94, 0.66, 0.24), 0.85);
     }
   }
 
-  fragColor = vec4(retinaSrgb, 1.0);
+  fragColor = vec4(outColor, 1.0);
 }
 `;

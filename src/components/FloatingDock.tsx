@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import type { GazeFrameInfo, InputMode, LensMode, ReticleMode } from '../types/foveator';
 import { attachToolbarRovingFallback } from '../utils/polyfills';
 import {
+  CurvedScreenIcon,
   EyeIcon,
   PointerIcon,
   ResetIcon,
@@ -18,6 +19,7 @@ interface FloatingDockProps {
   memoryCoveragePct: number;
   lensMode: LensMode;
   reticleMode: ReticleMode;
+  curvedRetina: boolean;
   labOpen: boolean;
   onSelectInputMode: (mode: InputMode) => void;
   onOpenCalibration: () => void;
@@ -25,6 +27,7 @@ interface FloatingDockProps {
   onResetMemory: () => void;
   onSelectLens: (lens: LensMode) => void;
   onCycleReticle: () => void;
+  onToggleCurved: () => void;
   onToggleLab: () => void;
 }
 
@@ -42,6 +45,7 @@ export function FloatingDock({
   memoryCoveragePct,
   lensMode,
   reticleMode,
+  curvedRetina,
   labOpen,
   onSelectInputMode,
   onOpenCalibration,
@@ -49,6 +53,7 @@ export function FloatingDock({
   onResetMemory,
   onSelectLens,
   onCycleReticle,
+  onToggleCurved,
   onToggleLab,
 }: FloatingDockProps) {
   const toolbarRef = useRef<HTMLDivElement>(null);
@@ -209,8 +214,18 @@ export function FloatingDock({
 
         <span role="separator" aria-orientation="vertical" />
 
-        {/* Reticle & Optical Lab Inspector */}
+        {/* Reticle, Curved Retina & Optical Lab Inspector */}
         <div className="dock-group" role="group" aria-label="Optical instruments">
+          <button
+            type="button"
+            className="dock-btn"
+            aria-pressed={curvedRetina}
+            onClick={onToggleCurved}
+            title="Curve screen geometry to match spherical retina centered on fovea (C)"
+          >
+            <CurvedScreenIcon size={14} />
+            <span>Curved</span>
+          </button>
           <button
             type="button"
             className="dock-btn"

@@ -101,3 +101,12 @@ export function SplitArrowsIcon({ size = 14 }: IconProps) {
     </svg>
   );
 }
+
+export function CurvedScreenIcon({ size = 15 }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3.5 6.5C8.5 9.2 15.5 9.2 20.5 6.5V17.5C15.5 14.8 8.5 14.8 3.5 17.5V6.5Z" />
+      <circle cx="12" cy="12" r="1.4" fill="currentColor" />
+    </svg>
+  );
+}
