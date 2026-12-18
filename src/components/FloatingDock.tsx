@@ -1,5 +1,11 @@
 import { useEffect, useRef } from 'react';
-import type { GazeFrameInfo, InputMode, LensMode, ReticleMode } from '../types/foveator';
+import type {
+  GazeFrameInfo,
+  InputMode,
+  LensMode,
+  ReticleMode,
+  ScreenGeometryMode,
+} from '../types/foveator';
 import { attachToolbarRovingFallback } from '../utils/polyfills';
 import {
   CurvedScreenIcon,
@@ -7,6 +13,7 @@ import {
   PointerIcon,
   ResetIcon,
   ReticleIcon,
+  RetinalMapIcon,
   SlidersIcon,
   TargetIcon,
 } from './Icons';
@@ -19,7 +26,7 @@ interface FloatingDockProps {
   memoryCoveragePct: number;
   lensMode: LensMode;
   reticleMode: ReticleMode;
-  curvedRetina: boolean;
+  geometryMode: ScreenGeometryMode;
   labOpen: boolean;
   onSelectInputMode: (mode: InputMode) => void;
   onOpenCalibration: () => void;
@@ -27,7 +34,7 @@ interface FloatingDockProps {
   onResetMemory: () => void;
   onSelectLens: (lens: LensMode) => void;
   onCycleReticle: () => void;
-  onToggleCurved: () => void;
+  onToggleGeometryMode: (mode: Exclude<ScreenGeometryMode, 'flat'>) => void;
   onToggleLab: () => void;
 }
 
@@ -45,7 +52,7 @@ export function FloatingDock({
   memoryCoveragePct,
   lensMode,
   reticleMode,
-  curvedRetina,
+  geometryMode,
   labOpen,
   onSelectInputMode,
   onOpenCalibration,
@@ -53,7 +60,7 @@ export function FloatingDock({
   onResetMemory,
   onSelectLens,
   onCycleReticle,
-  onToggleCurved,
+  onToggleGeometryMode,
   onToggleLab,
 }: FloatingDockProps) {
   const toolbarRef = useRef<HTMLDivElement>(null);
@@ -214,17 +221,27 @@ export function FloatingDock({
 
         <span role="separator" aria-orientation="vertical" />
 
-        {/* Reticle, Curved Retina & Optical Lab Inspector */}
-        <div className="dock-group" role="group" aria-label="Optical instruments">
+        {/* Screen Curvature Geometry, Reticle & Optical Lab Inspector */}
+        <div className="dock-group" role="group" aria-label="Optical geometry and instruments">
           <button
             type="button"
             className="dock-btn"
-            aria-pressed={curvedRetina}
-            onClick={onToggleCurved}
-            title="Curve screen geometry to match spherical retina centered on fovea (C)"
+            aria-pressed={geometryMode === 'concave'}
+            onClick={() => onToggleGeometryMode('concave')}
+            title="Concave Dome: wrap curved display around your point of view (C)"
           >
             <CurvedScreenIcon size={14} />
-            <span>Curved</span>
+            <span>Concave</span>
+          </button>
+          <button
+            type="button"
+            className="dock-btn"
+            aria-pressed={geometryMode === 'retinal-map'}
+            onClick={() => onToggleGeometryMode('retinal-map')}
+            title="Retinal / V1 Map: flattened retinal & cortical foveal projection (V)"
+          >
+            <RetinalMapIcon size={14} />
+            <span>V1 Map</span>
           </button>
           <button
             type="button"

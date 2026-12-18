@@ -28,6 +28,7 @@ import {
   type ReticleMode,
   type RetinalTelemetry,
   type ScenePreset,
+  type ScreenGeometryMode,
 } from './types/foveator';
 import { loadImageFromFile, loadImageFromUrl, type LoadedSceneImage } from './utils/imageLoader';
 
@@ -455,21 +456,27 @@ export function App() {
     setReticleMode((prev) => (prev === 'off' ? 'minimal' : prev === 'minimal' ? 'zones' : 'off'));
   }, []);
 
-  const handleToggleCurvedRetina = useCallback(() => {
-    setOptical((prev) => {
-      const nextCurved = !prev.curvedRetina;
-      setLiveAnnouncement(
-        nextCurved
-          ? 'Curved spherical retinal screen geometry enabled'
-          : 'Flat planar screen geometry restored'
-      );
-      return {
-        ...prev,
-        curvedRetina: nextCurved,
-        retinalCurvature: nextCurved && prev.retinalCurvature < 0.15 ? 0.72 : prev.retinalCurvature,
-      };
-    });
-  }, []);
+  const handleToggleGeometryMode = useCallback(
+    (target: Exclude<ScreenGeometryMode, 'flat'>) => {
+      setOptical((prev) => {
+        const nextMode: ScreenGeometryMode = prev.geometryMode === target ? 'flat' : target;
+        setLiveAnnouncement(
+          nextMode === 'concave'
+            ? 'Concave Dome wrap-around screen enabled'
+            : nextMode === 'retinal-map'
+              ? 'Retinal and V1 cortical projection map enabled'
+              : 'Flat planar screen geometry restored'
+        );
+        return {
+          ...prev,
+          geometryMode: nextMode,
+          retinalCurvature:
+            nextMode !== 'flat' && prev.retinalCurvature < 0.15 ? 0.72 : prev.retinalCurvature,
+        };
+      });
+    },
+    []
+  );
 
   const handleExportSnapshot = useCallback(() => {
     const renderer = rendererRef.current;
@@ -646,7 +653,9 @@ export function App() {
       } else if (key === 't') {
         void handleSelectInputMode(inputModeRef.current === 'co-train' ? 'gaze' : 'co-train');
       } else if (key === 'c') {
-        handleToggleCurvedRetina();
+        handleToggleGeometryMode('concave');
+      } else if (key === 'v') {
+        handleToggleGeometryMode('retinal-map');
       } else if (key === '1') {
         setLensMode('retina');
       } else if (key === '2') {
@@ -671,7 +680,7 @@ export function App() {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
     };
-  }, [calibOpen, handleResetMemory, handleSelectInputMode, handleToggleCurvedRetina, importOpen]);
+  }, [calibOpen, handleResetMemory, handleSelectInputMode, handleToggleGeometryMode, importOpen]);
 
   // Canvas pointer & touch movement (drives fovea in Pointer and Pointer+Gaze Co-Train modes)
   const handleStagePointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
@@ -754,7 +763,7 @@ export function App() {
           <div
             ref={frameRef}
             className={`stage-frame ${
-              optical.curvedRetina && lensMode !== 'original' ? 'stage-frame--curved' : ''
+              optical.geometryMode !== 'flat' && lensMode !== 'original' ? 'stage-frame--curved' : ''
             }`}
             style={{ width: frameSize.width, height: frameSize.height }}
             onPointerMove={handleStagePointerMove}
@@ -842,7 +851,7 @@ export function App() {
         memoryCoveragePct={telemetry.memoryCoveragePct}
         lensMode={lensMode}
         reticleMode={reticleMode}
-        curvedRetina={optical.curvedRetina}
+        geometryMode={optical.geometryMode}
         labOpen={labOpen}
         onSelectInputMode={(mode) => void handleSelectInputMode(mode)}
         onOpenCalibration={() => setCalibOpen(true)}
@@ -850,7 +859,7 @@ export function App() {
         onResetMemory={handleResetMemory}
         onSelectLens={setLensMode}
         onCycleReticle={handleCycleReticle}
-        onToggleCurved={handleToggleCurvedRetina}
+        onToggleGeometryMode={handleToggleGeometryMode}
         onToggleLab={() => setLabOpen((prev) => !prev)}
       />
 

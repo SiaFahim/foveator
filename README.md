@@ -20,7 +20,10 @@ Foveator transforms any image (uploaded, dropped, pasted, or loaded via URL) int
   - **Blue–Yellow ($S - \frac{L+M}{2}$)**: More gradual S-cone persistence into near periphery ($E_{2,BY} \approx 7.4^\circ$).
   - **Scotopic Rod Shift (Purkinje Effect)**: Subtle peripheral luminance shift toward rod spectral sensitivity ($V'(\lambda) \approx 498\text{ nm}$).
 - **Bouma's Law Radial Crowding**: World-locked, radially elongated receptive-field pooling in peripheral vision with zero temporal swimming.
-- **Curved Spherical Retinal Screen (`C`)**: Optional gaze-centered spherical dome projection that bends the display geometry around your live foveal apex (1:1 conformal tangent plane at the fovea, smooth peripheral spherical wrap, anti-aliased optical rim, and concave depth shading) while keeping Perceptual Scene Memory locked to world coordinates.
+- **Dual Retinal Screen Geometry Modes (`C` / `V`)**:
+  - **Concave Dome (`C`)**: Curves the display around your point of view like the inside of a concave retinal hemisphere / spatial dome, flaring peripheral corners forward around your gaze.
+  - **Retinal / V1 Map (`V`)**: Unrolled retinal tissue & cortical foveal magnification barrel projection, compressing peripheral arc length while keeping the fovea 1:1 conformal.
+  - Both modes transition smoothly through flat at 60–120 FPS while keeping Perceptual Scene Memory locked to world coordinates.
 
 ![Foveator curved spherical retinal screen centered on live fovea](docs/curved-retina.webp)
 
@@ -55,7 +58,8 @@ Toggle **Scene Memory** (`M`) to simulate how the brain builds a smooth internal
 | `R` | Reset POV / Clear Scene Memory |
 | `G` | Toggle Webcam Eye Gaze |
 | `T` | Toggle Free-Flow Pointer + Gaze Co-Calibration |
-| `C` | Toggle Curved Spherical Retinal Screen |
+| `C` | Toggle Concave Dome Screen |
+| `V` | Toggle Retinal / V1 Map Projection |
 | `1` / `2` / `3` / `4` | Switch Lens (`Retina` / `Memory Map` / `Split` / `Raw`) |
 | `H` | Toggle Zen Mode (Hide / Show HUD) |
 | `⌘V` / `Ctrl+V` | Paste image or direct image URL |

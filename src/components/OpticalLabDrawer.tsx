@@ -94,7 +94,7 @@ export function OpticalLabDrawer({
   if (!open) return null;
 
   const setOptField = <
-    K extends keyof Omit<OpticalParams, 'preset' | 'curvedRetina' | 'retinalCurvature'>
+    K extends keyof Omit<OpticalParams, 'preset' | 'geometryMode' | 'retinalCurvature'>
   >(
     key: K,
     val: number
@@ -240,35 +240,85 @@ export function OpticalLabDrawer({
         <hr className="lab-divider" />
 
         {/* Spherical Retinal Screen Geometry */}
-        <section className="lab-section" aria-label="Curved retinal screen geometry">
+        <section className="lab-section" aria-label="Retinal screen geometry modes">
           <div className="lab-section__header">
             <h3 className="lab-section__label">Retinal Screen Geometry</h3>
-            <label className="lab-switch-inline">
-              <span className="mono" style={{ fontSize: '0.7rem', color: 'var(--text-secondary)' }}>
-                {optical.curvedRetina ? 'CURVED' : 'FLAT'}
-              </span>
-              <input
-                type="checkbox"
-                checked={optical.curvedRetina}
-                onChange={(e) =>
-                  onUpdateOptical({ ...optical, curvedRetina: e.target.checked })
-                }
-                {...({ switch: '' } as Record<string, string>)}
-              />
-            </label>
+            <span className="mono" style={{ fontSize: '0.68rem', color: 'var(--accent-bright)' }}>
+              {optical.geometryMode === 'concave'
+                ? 'CONCAVE DOME'
+                : optical.geometryMode === 'retinal-map'
+                  ? 'RETINAL / V1'
+                  : 'FLAT'}
+            </span>
           </div>
+
+          <label className="lab-toggle-row">
+            <div>
+              <div className="slider-field__label">Concave Dome</div>
+              <p className="slider-field__hint">
+                Curves screen around your POV like the inside of a retinal bowl (C).
+              </p>
+            </div>
+            <input
+              type="checkbox"
+              checked={optical.geometryMode === 'concave'}
+              onChange={(e) =>
+                onUpdateOptical({
+                  ...optical,
+                  geometryMode: e.target.checked ? 'concave' : 'flat',
+                  retinalCurvature:
+                    e.target.checked && optical.retinalCurvature < 0.15
+                      ? 0.72
+                      : optical.retinalCurvature,
+                })
+              }
+              {...({ switch: '' } as Record<string, string>)}
+            />
+          </label>
+
+          <label className="lab-toggle-row">
+            <div>
+              <div className="slider-field__label">Retinal / V1 Map</div>
+              <p className="slider-field__hint">
+                Unrolled retinal surface &amp; V1 cortical barrel magnification at fovea (V).
+              </p>
+            </div>
+            <input
+              type="checkbox"
+              checked={optical.geometryMode === 'retinal-map'}
+              onChange={(e) =>
+                onUpdateOptical({
+                  ...optical,
+                  geometryMode: e.target.checked ? 'retinal-map' : 'flat',
+                  retinalCurvature:
+                    e.target.checked && optical.retinalCurvature < 0.15
+                      ? 0.72
+                      : optical.retinalCurvature,
+                })
+              }
+              {...({ switch: '' } as Record<string, string>)}
+            />
+          </label>
+
           <OpticalSlider
-            label="Spherical Retinal Curvature"
-            value={optical.curvedRetina ? optical.retinalCurvature : 0}
+            label="Curvature Intensity"
+            value={optical.geometryMode === 'flat' ? 0 : optical.retinalCurvature}
             min={0}
             max={1.0}
             step={0.02}
-            displayValue={`${Math.round((optical.curvedRetina ? optical.retinalCurvature : 0) * 100)}%`}
-            hint="Curves the screen into a concave retinal dome tangent to your live fovea (C)."
+            displayValue={`${Math.round(
+              (optical.geometryMode === 'flat' ? 0 : optical.retinalCurvature) * 100
+            )}%`}
+            hint="Adjusts spherical warp strength for whichever curved mode is active."
             onChange={(v) =>
               onUpdateOptical({
                 ...optical,
-                curvedRetina: v > 0.01,
+                geometryMode:
+                  v <= 0.01
+                    ? 'flat'
+                    : optical.geometryMode === 'flat'
+                      ? 'concave'
+                      : optical.geometryMode,
                 retinalCurvature: v > 0.01 ? v : optical.retinalCurvature,
               })
             }
@@ -342,7 +392,8 @@ export function OpticalLabDrawer({
             <li><span>Reset POV / Clear Memory</span><span className="kbd">R</span></li>
             <li><span>Toggle Camera Eye Gaze</span><span className="kbd">G</span></li>
             <li><span>Pointer + Gaze Free-Flow Train</span><span className="kbd">T</span></li>
-            <li><span>Toggle Curved Retinal Screen</span><span className="kbd">C</span></li>
+            <li><span>Toggle Concave Dome Screen</span><span className="kbd">C</span></li>
+            <li><span>Toggle Retinal / V1 Map</span><span className="kbd">V</span></li>
             <li><span>Lens: Retina / Map / Split / Raw</span><span className="kbd">1–4</span></li>
             <li><span>Hide / Show HUD</span><span className="kbd">H</span></li>
             <li><span>Paste image or URL</span><span className="kbd">⌘V</span></li>

@@ -463,6 +463,24 @@
   cursor: pointer;
 }
 
+.lab-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 10px;
+  border-radius: var(--radius-sm);
+  background: rgb(255 255 255 / 0.03);
+  border: 1px solid var(--border-subtle);
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .lab-toggle-row:hover {
+    border-color: var(--border-control);
+  }
+}
+
 .preset-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

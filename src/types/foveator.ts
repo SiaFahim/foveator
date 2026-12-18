@@ -4,6 +4,8 @@ export type LensMode = 'retina' | 'memory-map' | 'split' | 'original';
 
 export type ReticleMode = 'off' | 'minimal' | 'zones';
 
+export type ScreenGeometryMode = 'flat' | 'concave' | 'retinal-map';
+
 export type OpticalPresetId = 'biological' | 'mesopic' | 'bandwidth' | 'spatial-only' | 'custom';
 
 export interface OpticalParams {
@@ -23,9 +25,9 @@ export interface OpticalParams {
   rodPurkinjeShift: number;
   /** Subtle V1/V2 metameric peripheral crowding / spatial pooling jitter (0.0 .. 1.0) */
   peripheralCrowding: number;
-  /** Transform flat screen geometry into a gaze-centered curved spherical retina */
-  curvedRetina: boolean;
-  /** Curvature strength of the spherical retinal dome projection (0.0 .. 1.0, default 0.72) */
+  /** Screen curvature geometry: flat planar, concave dome (wraps around POV), or retinal/V1 barrel map */
+  geometryMode: ScreenGeometryMode;
+  /** Curvature strength (0.0 .. 1.0, default 0.72) */
   retinalCurvature: number;
   /** Active preset label */
   preset: OpticalPresetId;
@@ -106,7 +108,7 @@ export interface GazeFrameInfo {
 
 export const OPTICAL_PRESETS: Record<
   Exclude<OpticalPresetId, 'custom'>,
-  Omit<OpticalParams, 'preset' | 'curvedRetina' | 'retinalCurvature'>
+  Omit<OpticalParams, 'preset' | 'geometryMode' | 'retinalCurvature'>
 > = {
   biological: {
     fovDegrees: 46,
@@ -152,7 +154,7 @@ export const OPTICAL_PRESETS: Record<
 
 export const DEFAULT_OPTICAL_PARAMS: OpticalParams = {
   ...OPTICAL_PRESETS.biological,
-  curvedRetina: false,
+  geometryMode: 'flat',
   retinalCurvature: 0.72,
   preset: 'biological',
 };

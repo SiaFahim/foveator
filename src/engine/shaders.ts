@@ -401,18 +401,27 @@ vec3 renderMemoryMap(vec2 uv, float eccDeg, float liveQuality, vec4 mem) {
   return clamp(col, 0.0, 1.0);
 }
 
-// Fovea-centered CONCAVE spherical retinal dome inverse projection (curves AROUND the viewer's POV)
-vec2 warpRetinalDome(vec2 screenUv, vec2 gazeUv, float aspect, float curvature, out float radialIso) {
+// Signed fovea-centered spherical retinal geometry inverse projection:
+//   signedCurvature > 0 : Concave Dome (curves AROUND observer POV — corners flare forward)
+//   signedCurvature < 0 : Retinal / V1 Map (flattened retinal projection — fovea magnified, periphery compressed)
+vec2 warpRetinalDome(vec2 screenUv, vec2 gazeUv, float aspect, float signedCurv, out float radialIso) {
   vec2 deltaIso = screenUv - gazeUv;
   deltaIso.y /= max(aspect, 0.001);
   radialIso = length(deltaIso);
-  if (curvature <= 0.0005 || radialIso <= 0.00001) {
+  float c = abs(signedCurv);
+  if (c <= 0.0005 || radialIso <= 0.00001) {
     return screenUv;
   }
-  float k = 2.85 * curvature;
-  float zoomOut = 1.0 + 0.48 * curvature;
-  float rSrc = (asinh(k * radialIso) / k) * zoomOut;
-  float scale = rSrc / radialIso;
+  float scale;
+  if (signedCurv > 0.0) {
+    float k = 2.85 * c;
+    float zoomOut = 1.0 + 0.48 * c;
+    float rSrc = (asinh(k * radialIso) / k) * zoomOut;
+    scale = rSrc / radialIso;
+  } else {
+    float r2 = radialIso * radialIso;
+    scale = 1.0 + 0.68 * c * r2 + 0.36 * c * r2 * r2;
+  }
   return vec2(gazeUv.x + deltaIso.x * scale, gazeUv.y + deltaIso.y * scale * aspect);
 }
 
@@ -429,9 +438,10 @@ void main() {
     return;
   }
 
-  float curv = clamp(uRetinalCurvature, 0.0, 1.0);
+  float signedCurv = clamp(uRetinalCurvature, -1.0, 1.0);
+  float curv = abs(signedCurv);
   float screenRadialIso = 0.0;
-  vec2 sampleUv = warpRetinalDome(vUv, uGaze, uAspect, curv, screenRadialIso);
+  vec2 sampleUv = warpRetinalDome(vUv, uGaze, uAspect, signedCurv, screenRadialIso);
 
   // Compute smooth anti-aliased boundary of the curved retinal surface in UV space
   vec2 fw = max(fwidth(sampleUv), vec2(0.0005));
@@ -482,11 +492,17 @@ void main() {
     outColor = renderRetina(sampleUv, deltaIso, eccDeg, liveQuality, mem);
   }
 
-  // Subtle concave inner-dome depth cue + machined optical bezel rim along curved wrap-around edge
+  // Mode-matched optical depth cue + machined bezel rim along the curved viewport border
   if (curv > 0.001) {
-    // Gentle concave cup luminance gradient: slightly closer/luminous wrap toward outer rim vs recessed center
-    float concaveDepth = 0.94 + 0.08 * smoothstep(0.15, 0.85, screenRadialIso);
-    outColor *= mix(1.0, concaveDepth, curv);
+    if (signedCurv > 0.0) {
+      // Concave cup: gentle luminous wrap toward flared outer edges vs recessed center
+      float concaveDepth = 0.94 + 0.08 * smoothstep(0.15, 0.85, screenRadialIso);
+      outColor *= mix(1.0, concaveDepth, curv);
+    } else {
+      // Retinal / V1 projection: subtle peripheral Stiles-Crawford directional falloff
+      float domeShade = 1.0 - 0.16 * curv * smoothstep(0.16, 0.92, screenRadialIso);
+      outColor *= domeShade;
+    }
 
     // Fine 1.3px machined optical glass rim along the curved viewport border
     float bezelLine = (1.0 - smoothstep(0.0, 1.45, abs(minEdgePx - 0.6))) * curv;

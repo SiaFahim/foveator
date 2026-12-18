@@ -88,6 +88,16 @@ describe('Human Retinal Vision Math', () => {
     expect(topRight.u).toBeLessThan(rightMid.u); // Corners stay in-bounds further out than midline!
     expect(topRight.inBounds).toBe(true);
     expect(rightMid.inBounds).toBe(false);
+
+    // Retinal / V1 Map (negative signedCurvature) produces opposite barrel projection:
+    // fovea stays 1:1 locked while corners pull further inward than horizontal midline
+    const v1Fovea = warpRetinalUv(0.3, 0.4, 0.3, 0.4, aspect, -0.72);
+    expect(v1Fovea.u).toBeCloseTo(0.3, 6);
+    expect(v1Fovea.v).toBeCloseTo(0.4, 6);
+    const v1RightMid = warpRetinalUv(0.95, 0.5, 0.5, 0.5, aspect, -0.72);
+    const v1TopRight = warpRetinalUv(0.95, 0.95, 0.5, 0.5, aspect, -0.72);
+    expect(v1TopRight.u).toBeGreaterThan(v1RightMid.u);
+    expect(v1TopRight.inBounds).toBe(false);
   });
 });
 

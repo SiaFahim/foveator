@@ -110,3 +110,12 @@ export function CurvedScreenIcon({ size = 15 }: IconProps) {
     </svg>
   );
 }
+
+export function RetinalMapIcon({ size = 15 }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M5 7.8C9.2 5.4 14.8 5.4 19 7.8C20.2 10.5 20.2 13.5 19 16.2C14.8 18.6 9.2 18.6 5 16.2C3.8 13.5 3.8 10.5 5 7.8Z" />
+      <circle cx="12" cy="12" r="1.5" fill="currentColor" />
+    </svg>
+  );
+}

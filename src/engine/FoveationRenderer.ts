@@ -131,7 +131,7 @@ export class FoveationRenderer {
     this.canvas = canvas;
     this.optical = { ...initialOptical };
     this.memory = { ...initialMemory };
-    this.currentCurvature = initialOptical.curvedRetina ? initialOptical.retinalCurvature : 0;
+    this.currentCurvature = this.getTargetSignedCurvature(initialOptical);
     this.onTelemetry = onTelemetry;
 
     const gl = canvas.getContext('webgl2', {
@@ -478,6 +478,12 @@ export class FoveationRenderer {
     }
   }
 
+  private getTargetSignedCurvature(opt: OpticalParams): number {
+    if (opt.geometryMode === 'concave') return opt.retinalCurvature;
+    if (opt.geometryMode === 'retinal-map') return -opt.retinalCurvature;
+    return 0;
+  }
+
   private renderSingleFrame(dt: number, now = performance.now()): void {
     if (!this.hasImage || !this.sourceTexture || this.pyramidTargets.length < PYRAMID_LEVELS - 1) {
       return;
@@ -560,8 +566,8 @@ export class FoveationRenderer {
     gl.uniform1f(this.uComp.uE2BlueYellow, this.optical.e2BlueYellow);
     gl.uniform1f(this.uComp.uBlurScale, this.optical.blurScale);
     gl.uniform1f(this.uComp.uConeLossStrength, this.optical.coneLossStrength);
-    // Smoothly morph screen curvature between flat (0) and spherical retinal dome
-    const targetCurv = this.optical.curvedRetina ? this.optical.retinalCurvature : 0;
+    // Smoothly morph screen curvature across Retinal/V1 Map (-c) <-> Flat (0) <-> Concave Dome (+c)
+    const targetCurv = this.getTargetSignedCurvature(this.optical);
     if (dt > 0.0005) {
       const alpha = 1 - Math.exp(-dt * 9.5);
       this.currentCurvature += (targetCurv - this.currentCurvature) * alpha;

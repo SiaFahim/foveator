@@ -20,13 +20,12 @@ export function computeEccentricityDeg(
 }
 
 /**
- * Fovea-centered CONCAVE spherical retinal dome inverse projection (flat screen UV -> source scene UV).
- * Models looking into a concave hemispherical screen / retina curving AROUND the observer's POV:
- *   r_src = (asinh(k * r) / k) * zoomOut
- * - Strictly monotonic for all r >= 0 (zero singularities or folding at any FOV/aspect)
- * - Exact gaze lock at the fovea (r = 0 -> warped == gaze)
- * - Edges & corners flare smoothly forward around the viewer while straight lines bow inward
- *   around the foveal center (true concave wrap-around perspective)
+ * Fovea-centered spherical retinal geometry inverse projection (flat screen UV -> source scene UV).
+ * Signed curvature parameter `signedCurvature` in [-1, +1]:
+ * - `0`: Flat planar screen (identity)
+ * - `+c > 0` (Concave Dome): wraps AROUND the observer's POV (asinh concave perspective — corners flare toward viewer)
+ * - `-c < 0` (Retinal / V1 Map): flattened retinal tissue & cortical foveal magnification (barrel peripheral compression)
+ * Strictly monotonic and gaze-locked (r = 0 -> warped == gaze) in both modes.
  */
 export function warpRetinalUv(
   x: number,
@@ -34,13 +33,14 @@ export function warpRetinalUv(
   gazeX: number,
   gazeY: number,
   aspect: number,
-  curvature: number
+  signedCurvature: number
 ): { u: number; v: number; radialDist: number; inBounds: boolean } {
   const safeAspect = Math.max(0.001, aspect);
   const dx = x - gazeX;
   const dyIso = (y - gazeY) / safeAspect;
   const r = Math.hypot(dx, dyIso);
-  const c = Math.max(0, Math.min(1, curvature));
+  const s = Math.max(-1, Math.min(1, signedCurvature));
+  const c = Math.abs(s);
 
   if (c <= 0.0001 || r <= 1e-6) {
     return {
@@ -51,10 +51,19 @@ export function warpRetinalUv(
     };
   }
 
-  const k = 2.85 * c;
-  const zoomOut = 1 + 0.48 * c;
-  const rSrc = (Math.asinh(k * r) / k) * zoomOut;
-  const scale = rSrc / r;
+  let scale: number;
+  if (s > 0) {
+    // Concave wrap-around dome (curves AROUND observer POV)
+    const k = 2.85 * c;
+    const zoomOut = 1 + 0.48 * c;
+    const rSrc = (Math.asinh(k * r) / k) * zoomOut;
+    scale = rSrc / r;
+  } else {
+    // Retinal / V1 barrel map (projects flat world onto curved retinal tissue / cortical foveal magnification)
+    const r2 = r * r;
+    scale = 1 + 0.68 * c * r2 + 0.36 * c * r2 * r2;
+  }
+
   const u = gazeX + dx * scale;
   const v = gazeY + dyIso * scale * safeAspect;
   return {
