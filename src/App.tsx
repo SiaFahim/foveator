@@ -10,10 +10,16 @@ import { TopInstrumentBar } from './components/TopInstrumentBar';
 import { DEMO_SCENES } from './data/scenes';
 import { FoveationRenderer } from './engine/FoveationRenderer';
 import { GazeTracker } from './gaze/GazeTracker';
-import type { CalibrationPoint } from './gaze/RidgeRegression';
+import { PointerGazeTrainer, type CoTrainStats } from './gaze/PointerGazeTrainer';
+import type {
+  CalibrationPoint,
+  GazeCalibrationModel,
+  VerificationReport,
+} from './gaze/RidgeRegression';
 import {
   DEFAULT_MEMORY_PARAMS,
   DEFAULT_OPTICAL_PARAMS,
+  type CalibrationPassSummary,
   type GazeFrameInfo,
   type InputMode,
   type LensMode,
@@ -45,7 +51,10 @@ const INITIAL_GAZE_INFO: GazeFrameInfo = {
   blinking: false,
   calibrated: false,
   calibrationErrorPx: null,
+  calibrationErrorDeg: null,
+  calibrationPasses: 0,
   cameraLabel: null,
+  cameraResolution: null,
   errorMessage: null,
 };
 
@@ -57,6 +66,8 @@ export function App() {
 
   const rendererRef = useRef<FoveationRenderer | null>(null);
   const gazeTrackerRef = useRef<GazeTracker | null>(null);
+  const coTrainerRef = useRef<PointerGazeTrainer>(new PointerGazeTrainer());
+  const eyeEchoRef = useRef<HTMLDivElement>(null);
   const lastGazeNormRef = useRef({ x: 0.5, y: 0.5 });
 
   const [webglError, setWebglError] = useState<string | null>(null);
@@ -81,6 +92,7 @@ export function App() {
 
   const [hasCamera, setHasCamera] = useState<boolean>(true);
   const [gazeInfo, setGazeInfo] = useState<GazeFrameInfo>(INITIAL_GAZE_INFO);
+  const [coTrainStats, setCoTrainStats] = useState<CoTrainStats | null>(null);
   const [calibOpen, setCalibOpen] = useState<boolean>(false);
 
   const [telemetry, setTelemetry] = useState<RetinalTelemetry>(INITIAL_TELEMETRY);
@@ -282,6 +294,7 @@ export function App() {
     async (mode: InputMode) => {
       if (mode === 'pointer') {
         gazeTrackerRef.current?.stop();
+        coTrainerRef.current.setPointerInside(false);
         setInputMode('pointer');
         setCalibOpen(false);
         setLiveAnnouncement('Switched to pointer fovea tracking');
@@ -293,7 +306,7 @@ export function App() {
           onStatusChange: (info) => setGazeInfo(info),
           onGazeUpdate: ({ viewportX, viewportY, info }) => {
             setGazeInfo(info);
-            if (inputModeRef.current !== 'gaze') return;
+            const activeMode = inputModeRef.current;
             const frame = frameRef.current;
             if (!frame) return;
             const rect = frame.getBoundingClientRect();
@@ -301,36 +314,132 @@ export function App() {
             const pxY = viewportY * window.innerHeight;
             const normX = (pxX - rect.left) / Math.max(1, rect.width);
             const normY = (pxY - rect.top) / Math.max(1, rect.height);
-            applyGazeToEngine(normX, normY);
+
+            if (activeMode === 'gaze') {
+              applyGazeToEngine(normX, normY);
+            } else if (activeMode === 'co-train') {
+              // Show live translucent cyan eye-gaze lock ring converging onto the amber pointer
+              const echo = eyeEchoRef.current;
+              if (echo) {
+                const cx = Math.min(1, Math.max(0, normX));
+                const cy = Math.min(1, Math.max(0, normY));
+                echo.style.opacity = '1';
+                echo.style.left = `${(cx * 100).toFixed(2)}%`;
+                echo.style.top = `${(cy * 100).toFixed(2)}%`;
+              }
+            }
           },
         });
       }
 
-      setInputMode('gaze');
-      const ok = await gazeTrackerRef.current.start();
-      if (!ok) {
-        const err = gazeTrackerRef.current.getStatus().errorMessage;
-        setInputMode('pointer');
-        showBanner(err || 'Could not access laptop camera. Staying in pointer mode.', true, 4800);
+      const wasRunning = inputModeRef.current === 'gaze' || inputModeRef.current === 'co-train';
+      setInputMode(mode);
+      if (mode === 'co-train') {
+        setCoTrainStats(coTrainerRef.current.getStats());
+      }
+
+      if (!wasRunning) {
+        const ok = await gazeTrackerRef.current.start();
+        if (!ok) {
+          const err = gazeTrackerRef.current.getStatus().errorMessage;
+          setInputMode('pointer');
+          showBanner(err || 'Could not access laptop camera. Staying in pointer mode.', true, 4800);
+          return;
+        }
+      }
+
+      if (mode === 'co-train') {
+        setLiveAnnouncement('Pointer and gaze free-flow co-calibration active');
+      } else if (!gazeTrackerRef.current.getStatus().calibrated) {
+        showBanner(
+          'Eye gaze active — use Pointer Train (T) to scan the scene or Calibrate for 3-pass precision.',
+          false,
+          4800
+        );
       } else {
-        showBanner('Eye gaze active — click Calibrate for pinpoint 9-point accuracy.', false, 4200);
+        setLiveAnnouncement('Switched to calibrated hands-free eye gaze');
       }
     },
     [applyGazeToEngine, showBanner]
   );
 
-  const handleCalibrationComplete = useCallback(
-    (points: CalibrationPoint[]) => {
-      const model = gazeTrackerRef.current?.applyCalibration(points);
-      if (model) {
-        const pxErr = Math.round(model.rmseNorm * Math.hypot(window.innerWidth, window.innerHeight) * 0.7);
-        showBanner(`Optical gaze calibrated (±${pxErr}px residual).`, false, 3800);
-      } else {
-        showBanner('Calibration had insufficient iris samples — try again in brighter light.', true, 4200);
+  // Free-flow Pointer + Gaze Co-Calibration sampling & incremental Ridge+RBF refit loop
+  useEffect(() => {
+    if (inputMode !== 'co-train' || calibOpen) {
+      coTrainerRef.current.setPointerInside(false);
+      return;
+    }
+
+    let rafId = 0;
+    let lastUiSync = 0;
+
+    const tick = (now: number) => {
+      const sample = gazeTrackerRef.current?.getLatestSampleState() ?? null;
+      const result = coTrainerRef.current.tick(
+        sample,
+        now,
+        window.innerWidth || 1440,
+        window.innerHeight || 900,
+        opticalRef.current.fovDegrees
+      );
+
+      if (result.updatedModel) {
+        gazeTrackerRef.current?.commitCalibrationModel(
+          result.updatedModel,
+          null,
+          Math.max(1, gazeTrackerRef.current.getStatus().calibrationPasses)
+        );
       }
+
+      if (result.captured || result.updatedModel || now - lastUiSync >= 140) {
+        lastUiSync = now;
+        setCoTrainStats(result.stats);
+      }
+
+      rafId = requestAnimationFrame(tick);
+    };
+
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [inputMode, calibOpen]);
+
+  const handleCalibrationComplete = useCallback(
+    (
+      model: GazeCalibrationModel,
+      report: VerificationReport,
+      history: CalibrationPassSummary[],
+      allPoints: CalibrationPoint[]
+    ) => {
+      gazeTrackerRef.current?.commitCalibrationModel(model, report, history.length || 1);
+      coTrainerRef.current.seedPoints(allPoints);
+      setCoTrainStats(coTrainerRef.current.getStats());
+      const passLabel = history.length > 1 ? `${history.length} passes` : '1 pass';
+      showBanner(
+        `Gaze calibrated (${passLabel}) — verified ±${Math.round(report.meanErrorPx)}px (${report.meanErrorDeg.toFixed(1)}°).`,
+        false,
+        4600
+      );
     },
     [showBanner]
   );
+
+  const handleStartPointerTrainFromDialog = useCallback(
+    (accumulatedPoints: CalibrationPoint[]) => {
+      if (accumulatedPoints.length > 0) {
+        coTrainerRef.current.seedPoints(accumulatedPoints);
+      }
+      setCalibOpen(false);
+      void handleSelectInputMode('co-train');
+    },
+    [handleSelectInputMode]
+  );
+
+  const handleResetCoTrain = useCallback(() => {
+    coTrainerRef.current.reset();
+    gazeTrackerRef.current?.clearCalibration();
+    setCoTrainStats(coTrainerRef.current.getStats());
+    showBanner('Cleared Pointer + Gaze training zones.', false, 2400);
+  }, [showBanner]);
 
   const handleResetMemory = useCallback(() => {
     rendererRef.current?.clearMemory();
@@ -517,7 +626,9 @@ export function App() {
       } else if (key === 'h') {
         setZenMode((prev) => !prev);
       } else if (key === 'g') {
-        void handleSelectInputMode(inputModeRef.current === 'gaze' ? 'pointer' : 'gaze');
+        void handleSelectInputMode(inputModeRef.current === 'pointer' ? 'gaze' : 'pointer');
+      } else if (key === 't') {
+        void handleSelectInputMode(inputModeRef.current === 'co-train' ? 'gaze' : 'co-train');
       } else if (key === '1') {
         setLensMode('retina');
       } else if (key === '2') {
@@ -544,15 +655,27 @@ export function App() {
     };
   }, [calibOpen, handleResetMemory, handleSelectInputMode, importOpen]);
 
-  // Canvas pointer & touch movement
+  // Canvas pointer & touch movement (drives fovea in Pointer and Pointer+Gaze Co-Train modes)
   const handleStagePointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (inputMode !== 'pointer') return;
+    if (inputMode === 'gaze') return;
     const frame = frameRef.current;
     if (!frame) return;
     const rect = frame.getBoundingClientRect();
     const nx = (e.clientX - rect.left) / Math.max(1, rect.width);
     const ny = (e.clientY - rect.top) / Math.max(1, rect.height);
     applyGazeToEngine(nx, ny);
+
+    if (inputMode === 'co-train') {
+      const vw = Math.max(1, window.innerWidth);
+      const vh = Math.max(1, window.innerHeight);
+      coTrainerRef.current.updatePointer(e.clientX / vw, e.clientY / vh, performance.now());
+    }
+  };
+
+  const handleStagePointerLeave = () => {
+    if (inputMode === 'co-train') {
+      coTrainerRef.current.setPointerInside(false);
+    }
   };
 
   // Draggable Split Curtain pointer handlers
@@ -616,6 +739,7 @@ export function App() {
             style={{ width: frameSize.width, height: frameSize.height }}
             onPointerMove={handleStagePointerMove}
             onPointerDown={handleStagePointerMove}
+            onPointerLeave={handleStagePointerLeave}
           >
             <canvas
               ref={canvasRef}
@@ -624,6 +748,31 @@ export function App() {
             />
 
             <RetinalReticle ref={reticleRef} mode={lensMode === 'original' ? 'off' : reticleMode} />
+
+            {inputMode === 'co-train' && (
+              <>
+                <div className="cotrain-stage-pill mono">
+                  <span
+                    className={`status-dot ${
+                      coTrainStats?.isCapturing ? 'status-dot--live' : 'status-dot--warn'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <span>
+                    POINTER + GAZE CO-CALIBRATION · {coTrainStats?.populatedBins ?? 0}/
+                    {coTrainStats?.totalBins ?? 24} ZONES
+                    {coTrainStats?.cvErrorPx != null ? ` · ±${coTrainStats.cvErrorPx}PX` : ''}
+                  </span>
+                </div>
+                <div
+                  ref={eyeEchoRef}
+                  className="cotrain-eye-echo"
+                  aria-hidden="true"
+                >
+                  <span className="cotrain-eye-echo__core" />
+                </div>
+              </>
+            )}
 
             {lensMode === 'split' && (
               <>
@@ -696,9 +845,15 @@ export function App() {
       />
 
       <GazeMonitorPip
-        visible={inputMode === 'gaze' && !zenMode && !calibOpen}
+        visible={(inputMode === 'gaze' || inputMode === 'co-train') && !zenMode && !calibOpen}
+        coTraining={inputMode === 'co-train'}
+        coTrainStats={coTrainStats}
         sourceVideo={gazeTrackerRef.current?.getVideoElement() ?? null}
         info={gazeInfo}
+        onToggleCoTrain={() =>
+          void handleSelectInputMode(inputMode === 'co-train' ? 'gaze' : 'co-train')
+        }
+        onResetCoTrain={handleResetCoTrain}
         onCalibrate={() => setCalibOpen(true)}
         onStop={() => void handleSelectInputMode('pointer')}
       />
@@ -716,8 +871,12 @@ export function App() {
 
       <CalibrationDialog
         open={calibOpen}
-        getLatestFeatures={() => gazeTrackerRef.current?.getLatestFeatures() ?? null}
+        fovDegrees={optical.fovDegrees}
+        cameraResolution={gazeInfo.cameraResolution}
+        seedPoints={coTrainerRef.current.getTrainingPoints()}
+        getLatestSampleState={() => gazeTrackerRef.current?.getLatestSampleState() ?? null}
         onComplete={handleCalibrationComplete}
+        onStartPointerTrain={handleStartPointerTrainFromDialog}
         onClose={() => setCalibOpen(false)}
       />
 

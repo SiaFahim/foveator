@@ -31,11 +31,11 @@ Toggle **Scene Memory** (`M`) to simulate how the brain builds a smooth internal
 
 ![Foveator topographic acuity and perceptual memory contour map](docs/memory-map.webp)
 
-### 3. Laptop Camera Eye-Gaze Tracking + 9-Point Calibration
-- Powered client-side by **MediaPipe FaceLandmarker** (478 facial landmarks including 10 iris landmarks, eye-look blendshapes, and 3D head-pose matrix) — 100% local in the browser, zero video frames leave your device.
-- **One-Euro Velocity-Adaptive Filter**: Smooths micro-jitter during fixations while snapping instantaneously during saccades.
-- **Blink Suppression**: Freezes gaze target during blinks so eyelid droop never pulls the fovea downward.
-- **9-Point Polynomial Ridge Regression Calibration**: Fast optical reticle calibration mapping iris + head pose vectors to screen space.
+### 3. Laptop Camera Eye-Gaze Tracking + Closed-Loop 3-Pass & Free-Flow Calibration
+- Powered client-side by **MediaPipe FaceLandmarker** at HD (`1280×720` ideal for MacBook Pro cameras; 478 landmarks including 10 iris landmarks, roll- & eyelid-droop-invariant canthal eye vectors, eye-look blendshapes, and 3D head-pose + camera-distance features) — 100% local in the browser, zero video frames leave your device.
+- **One-Euro Velocity-Adaptive Filter + Blink & Spike Suppression**: Smooths micro-jitter during fixations while snapping instantaneously during saccades, freezing gaze during blinks.
+- **Closed-Loop 3-Pass Calibration (`Collect → Test & Measure Error → Adaptive Refine`)**: Fits a standardized, LOTO cross-validated dual-axis Ridge Regression + Gaussian RBF residual model, measures honest out-of-sample error on 5 independent held-out cyan targets, plots error vectors, and adaptively places up to 3 refinement rounds in the highest-error screen zones (keeping the strictly best verified model).
+- **Free-Flow `Pointer + Gaze` Co-Calibration (`T`)**: Freely scan the actual scene with your pointer while following it with your eyes; velocity-gated fixation/slow-pursuit capture fills a balanced 24-zone spatial grid and continuously refits the model live while showing a converging cyan eye-lock ring — seamlessly feeding into the 3-pass verifier/refiner.
 
 ### 4. Flexible Scene Input & SSRF-Safe Image Proxy
 - Upload local images, drag & drop files/URLs anywhere, paste from clipboard (`⌘V` / `Ctrl+V`), or load any direct image URL.
@@ -51,6 +51,7 @@ Toggle **Scene Memory** (`M`) to simulate how the brain builds a smooth internal
 | `M` | Toggle Perceptual Scene Memory |
 | `R` | Reset POV / Clear Scene Memory |
 | `G` | Toggle Webcam Eye Gaze |
+| `T` | Toggle Free-Flow Pointer + Gaze Co-Calibration |
 | `1` / `2` / `3` / `4` | Switch Lens (`Retina` / `Memory Map` / `Split` / `Raw`) |
 | `H` | Toggle Zen Mode (Hide / Show HUD) |
 | `⌘V` / `Ctrl+V` | Paste image or direct image URL |

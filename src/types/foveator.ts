@@ -1,4 +1,4 @@
-export type InputMode = 'pointer' | 'gaze';
+export type InputMode = 'pointer' | 'co-train' | 'gaze';
 
 export type LensMode = 'retina' | 'memory-map' | 'split' | 'original';
 
@@ -77,13 +77,26 @@ export type GazeStatus =
   | 'denied'
   | 'error';
 
+export interface CalibrationPassSummary {
+  pass: number;
+  meanErrorPx: number;
+  rmsePx: number;
+  meanErrorDeg: number;
+  maxErrorPx: number;
+  trainingTargets: number;
+  rbfActive: boolean;
+}
+
 export interface GazeFrameInfo {
   status: GazeStatus;
   confidence: number;
   blinking: boolean;
   calibrated: boolean;
   calibrationErrorPx: number | null;
+  calibrationErrorDeg: number | null;
+  calibrationPasses: number;
   cameraLabel: string | null;
+  cameraResolution: string | null;
   errorMessage: string | null;
 }
 

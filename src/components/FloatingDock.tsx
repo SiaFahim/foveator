@@ -59,9 +59,9 @@ export function FloatingDock({
     return attachToolbarRovingFallback(el);
   }, []);
 
-  const gazeActive = inputMode === 'gaze';
-  const gazeLive = gazeActive && gazeInfo.status === 'tracking';
-  const gazeStarting = gazeActive && gazeInfo.status === 'initializing';
+  const cameraActive = inputMode === 'gaze' || inputMode === 'co-train';
+  const gazeLive = cameraActive && gazeInfo.status === 'tracking';
+  const gazeStarting = cameraActive && gazeInfo.status === 'initializing';
 
   return (
     <div className="bottom-dock-wrap">
@@ -88,33 +88,46 @@ export function FloatingDock({
           <button
             type="button"
             className="dock-btn"
-            aria-pressed={gazeActive}
-            aria-disabled={!hasCamera && !gazeActive ? 'true' : undefined}
+            aria-pressed={inputMode === 'gaze'}
+            aria-disabled={!hasCamera && !cameraActive ? 'true' : undefined}
             onClick={() => {
-              if (!hasCamera && !gazeActive) return;
+              if (!hasCamera && !cameraActive) return;
               onSelectInputMode('gaze');
             }}
             title={hasCamera ? 'Track fovea from laptop camera eye gaze (G)' : 'No camera detected'}
           >
             <EyeIcon size={14} />
             <span>{gazeStarting ? 'Starting…' : 'Eye Gaze'}</span>
-            {gazeActive && (
+            {cameraActive && (
               <span
                 className={`status-dot ${gazeLive ? 'status-dot--live' : 'status-dot--warn'}`}
                 aria-hidden="true"
               />
             )}
           </button>
-          {gazeActive && (
-            <button
-              type="button"
-              className="dock-btn"
-              onClick={onOpenCalibration}
-              title="Run 9-point optical gaze calibration"
-            >
-              <TargetIcon size={14} />
-              <span>{gazeInfo.calibrated ? 'Recalibrate' : 'Calibrate'}</span>
-            </button>
+          {cameraActive && (
+            <>
+              <button
+                type="button"
+                className="dock-btn"
+                aria-pressed={inputMode === 'co-train'}
+                onClick={() =>
+                  onSelectInputMode(inputMode === 'co-train' ? 'gaze' : 'co-train')
+                }
+                title="Free-flow Pointer + Eye Gaze calibration: glide pointer over the scene while following it with your eyes (T)"
+              >
+                <span>Pointer Train</span>
+              </button>
+              <button
+                type="button"
+                className="dock-btn"
+                onClick={onOpenCalibration}
+                title="Run 3-pass closed-loop optical gaze calibration & error test"
+              >
+                <TargetIcon size={14} />
+                <span>{gazeInfo.calibrated ? 'Verify / Cal' : 'Calibrate'}</span>
+              </button>
+            </>
           )}
         </div>
 

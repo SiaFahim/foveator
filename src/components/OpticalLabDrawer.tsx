@@ -298,6 +298,7 @@ export function OpticalLabDrawer({
             <li><span>Toggle Scene Memory</span><span className="kbd">M</span></li>
             <li><span>Reset POV / Clear Memory</span><span className="kbd">R</span></li>
             <li><span>Toggle Camera Eye Gaze</span><span className="kbd">G</span></li>
+            <li><span>Pointer + Gaze Free-Flow Train</span><span className="kbd">T</span></li>
             <li><span>Lens: Retina / Map / Split / Raw</span><span className="kbd">1–4</span></li>
             <li><span>Hide / Show HUD</span><span className="kbd">H</span></li>
             <li><span>Paste image or URL</span><span className="kbd">⌘V</span></li>
