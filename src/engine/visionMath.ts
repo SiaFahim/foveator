@@ -20,11 +20,13 @@ export function computeEccentricityDeg(
 }
 
 /**
- * Fovea-centered spherical retinal dome inverse projection (flat screen UV -> source scene UV).
- * Models projecting a flat visual plane onto a concave hemispherical retina tangent to the gaze point:
- *   r_src = r * (1 + a * r^2 + b * r^4)   (smooth singularity-free approximation of tan(k*r)/k)
- * - Exact 1:1 conformal scale at the fovea (r = 0 -> warped == gaze)
- * - Monotonic, C-infinity smooth peripheral spherical wrap around the live visual axis
+ * Fovea-centered CONCAVE spherical retinal dome inverse projection (flat screen UV -> source scene UV).
+ * Models looking into a concave hemispherical screen / retina curving AROUND the observer's POV:
+ *   r_src = (asinh(k * r) / k) * zoomOut
+ * - Strictly monotonic for all r >= 0 (zero singularities or folding at any FOV/aspect)
+ * - Exact gaze lock at the fovea (r = 0 -> warped == gaze)
+ * - Edges & corners flare smoothly forward around the viewer while straight lines bow inward
+ *   around the foveal center (true concave wrap-around perspective)
  */
 export function warpRetinalUv(
   x: number,
@@ -49,8 +51,10 @@ export function warpRetinalUv(
     };
   }
 
-  const r2 = r * r;
-  const scale = 1 + 0.68 * c * r2 + 0.36 * c * r2 * r2;
+  const k = 2.85 * c;
+  const zoomOut = 1 + 0.48 * c;
+  const rSrc = (Math.asinh(k * r) / k) * zoomOut;
+  const scale = rSrc / r;
   const u = gazeX + dx * scale;
   const v = gazeY + dyIso * scale * safeAspect;
   return {

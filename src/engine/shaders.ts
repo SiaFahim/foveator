@@ -401,16 +401,18 @@ vec3 renderMemoryMap(vec2 uv, float eccDeg, float liveQuality, vec4 mem) {
   return clamp(col, 0.0, 1.0);
 }
 
-// Fovea-centered spherical retinal dome inverse projection (flat screen UV -> curved retina scene UV)
+// Fovea-centered CONCAVE spherical retinal dome inverse projection (curves AROUND the viewer's POV)
 vec2 warpRetinalDome(vec2 screenUv, vec2 gazeUv, float aspect, float curvature, out float radialIso) {
   vec2 deltaIso = screenUv - gazeUv;
   deltaIso.y /= max(aspect, 0.001);
   radialIso = length(deltaIso);
-  if (curvature <= 0.0005) {
+  if (curvature <= 0.0005 || radialIso <= 0.00001) {
     return screenUv;
   }
-  float r2 = radialIso * radialIso;
-  float scale = 1.0 + 0.68 * curvature * r2 + 0.36 * curvature * r2 * r2;
+  float k = 2.85 * curvature;
+  float zoomOut = 1.0 + 0.48 * curvature;
+  float rSrc = (asinh(k * radialIso) / k) * zoomOut;
+  float scale = rSrc / radialIso;
   return vec2(gazeUv.x + deltaIso.x * scale, gazeUv.y + deltaIso.y * scale * aspect);
 }
 
@@ -480,17 +482,17 @@ void main() {
     outColor = renderRetina(sampleUv, deltaIso, eccDeg, liveQuality, mem);
   }
 
-  // Subtle physical Stiles-Crawford / concave retinal dome depth shading + machined curved bezel rim
+  // Subtle concave inner-dome depth cue + machined optical bezel rim along curved wrap-around edge
   if (curv > 0.001) {
-    float domeShade = 1.0 - 0.17 * curv * smoothstep(0.16, 0.92, screenRadialIso);
-    outColor *= domeShade;
+    // Gentle concave cup luminance gradient: slightly closer/luminous wrap toward outer rim vs recessed center
+    float concaveDepth = 0.94 + 0.08 * smoothstep(0.15, 0.85, screenRadialIso);
+    outColor *= mix(1.0, concaveDepth, curv);
 
     // Fine 1.3px machined optical glass rim along the curved viewport border
     float bezelLine = (1.0 - smoothstep(0.0, 1.45, abs(minEdgePx - 0.6))) * curv;
-    // Gently warm the curved rim where the fovea sits closest to an edge
     float foveaProximity = 1.0 - smoothstep(0.08, 0.45, screenRadialIso);
-    vec3 rimTint = mix(vec3(0.42, 0.45, 0.52), vec3(0.94, 0.68, 0.28), foveaProximity * 0.7);
-    outColor = mix(outColor, rimTint, bezelLine * 0.48);
+    vec3 rimTint = mix(vec3(0.42, 0.46, 0.54), vec3(0.94, 0.68, 0.28), foveaProximity * 0.65);
+    outColor = mix(outColor, rimTint, bezelLine * 0.52);
 
     // Composite cleanly over matte obsidian void along anti-aliased curve edge
     outColor = mix(VOID_BG, outColor, insideMask);
