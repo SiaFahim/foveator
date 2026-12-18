@@ -1,0 +1,287 @@
+/* Modern native HTML controls: <dialog>, <input type="checkbox" switch>, <input type="range">, role="toolbar" */
+
+/* 1. Native <dialog> — scroll containment + top-layer entry/exit animation */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background-color: rgb(4 5 8 / 0);
+  backdrop-filter: blur(0px);
+  transition-property: background-color, backdrop-filter, display, overlay;
+  transition-duration: 0.24s;
+  transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition-behavior: allow-discrete;
+}
+
+dialog.opt-dialog {
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-lg);
+  background: var(--surface-solid);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-panel);
+  max-width: min(680px, calc(100vw - 32px));
+  width: 100%;
+  max-height: calc(100dvh - 48px);
+  overflow: auto;
+  opacity: 0;
+  transition-property: opacity, transform, display, overlay;
+  transition-duration: 0.24s;
+  transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition-behavior: allow-discrete;
+
+  @media (prefers-reduced-motion: no-preference) {
+    transform: translateY(10px) scale(0.975);
+  }
+}
+
+dialog.opt-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+:is(dialog.opt-dialog[open]):where(:not([data-closing])) {
+  opacity: 1;
+
+  @starting-style {
+    opacity: 0;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    transform: translateY(0) scale(1);
+
+    @starting-style {
+      transform: translateY(10px) scale(0.975);
+    }
+  }
+
+  &::backdrop {
+    background-color: rgb(4 5 8 / 0.72);
+    backdrop-filter: blur(12px);
+
+    @starting-style {
+      background-color: rgb(4 5 8 / 0);
+      backdrop-filter: blur(0px);
+    }
+  }
+}
+
+dialog.opt-dialog--fullscreen {
+  max-width: none;
+  max-height: none;
+  width: 100vw;
+  height: 100dvh;
+  border-radius: 0;
+  border: 0;
+  background: rgb(7 8 11 / 0.92);
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  dialog.opt-dialog,
+  dialog::backdrop {
+    transition-duration: 0.08s;
+  }
+}
+
+/* 2. Native <input type="checkbox" switch> */
+input[type='checkbox'][switch] {
+  accent-color: var(--accent);
+  margin: 0;
+  cursor: pointer;
+  inline-size: 2.25rem;
+  block-size: 1.2rem;
+  vertical-align: middle;
+}
+
+input[type='checkbox'][switch].switch {
+  --switch-accent: var(--accent);
+  --switch-background: rgb(255 255 255 / 0.24);
+  --switch-thumb: #f7f8fa;
+  font-size: 1.125rem;
+  inline-size: 2em;
+  block-size: 1em;
+  top: 0;
+  flex-shrink: 0;
+}
+
+input[type='checkbox'][switch]:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 3px;
+  border-radius: var(--radius-pill);
+}
+
+/* 3. Precision Optical Range Sliders (native <input type="range">) */
+input[type='range'].opt-slider {
+  --slider-track-size: 4px;
+  --slider-thumb-size: 14px;
+  --slider-track-radius: 999px;
+  --slider-thumb-radius: 50%;
+  --slider-track-color: rgb(255 255 255 / 0.26);
+  --slider-fill-color: var(--accent);
+  --slider-thumb-color: #f7f8fa;
+  --slider-direction: to right;
+
+  --attr-min: attr(min type(<number>), 0);
+  --attr-max: attr(max type(<number>), 100);
+  --control-value: attr(value type(<number>), 50);
+  --slider-progress: calc(
+    progress(var(--control-value), var(--attr-min), var(--attr-max)) * 100%
+  );
+
+  appearance: none;
+  inline-size: 100%;
+  block-size: 26px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+@supports not (opacity: progress(1, 0, 100)) {
+  input[type='range'].opt-slider {
+    --slider-progress: calc(
+      (var(--control-value) - var(--attr-min)) /
+        (var(--attr-max) - var(--attr-min)) * 100%
+    );
+  }
+}
+
+input[type='range'].opt-slider:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 3px;
+  border-radius: var(--radius-xs);
+}
+
+/* WebKit / Blink track & thumb (must stay separate from Firefox rules) */
+input[type='range'].opt-slider::-webkit-slider-runnable-track {
+  block-size: var(--slider-track-size);
+  border: 0;
+  border-radius: var(--slider-track-radius);
+  background: linear-gradient(
+    var(--slider-direction),
+    var(--slider-fill-color) var(--slider-progress),
+    var(--slider-track-color) var(--slider-progress)
+  );
+}
+
+input[type='range'].opt-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  inline-size: var(--slider-thumb-size);
+  block-size: var(--slider-thumb-size);
+  margin-block-start: calc((var(--slider-track-size) - var(--slider-thumb-size)) / 2);
+  border: 2px solid var(--bg-void);
+  border-radius: var(--slider-thumb-radius);
+  background: var(--slider-thumb-color);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.35);
+}
+
+/* Firefox track, progress & thumb */
+input[type='range'].opt-slider::-moz-range-track {
+  block-size: var(--slider-track-size);
+  border: 0;
+  border-radius: var(--slider-track-radius);
+  background: var(--slider-track-color);
+}
+
+input[type='range'].opt-slider::-moz-range-progress {
+  block-size: var(--slider-track-size);
+  border-radius: var(--slider-track-radius);
+  background: var(--slider-fill-color);
+}
+
+input[type='range'].opt-slider::-moz-range-thumb {
+  inline-size: var(--slider-thumb-size);
+  block-size: var(--slider-thumb-size);
+  border: 2px solid var(--bg-void);
+  border-radius: var(--slider-thumb-radius);
+  background: var(--slider-thumb-color);
+}
+
+/* 4. Toolbar buttons & ARIA state styling */
+[role='toolbar'] [role='separator'] {
+  inline-size: 1px;
+  block-size: 20px;
+  margin-inline: 2px;
+  border-inline-start: 1px solid var(--border-control);
+  flex-shrink: 0;
+}
+
+.dock-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-inline-size: 34px;
+  min-block-size: 34px;
+  padding: 0 11px;
+  border-radius: var(--radius-pill);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  cursor: pointer;
+
+  @media (prefers-reduced-motion: no-preference) {
+    transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+  }
+
+  @media (pointer: coarse) {
+    min-inline-size: 40px;
+    min-block-size: 40px;
+  }
+}
+
+@media (hover: hover) {
+  .dock-btn:hover:not([aria-disabled='true']) {
+    background: var(--surface-hover);
+    color: var(--text-primary);
+  }
+}
+
+.dock-btn:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.dock-btn[aria-pressed='true'] {
+  background: var(--surface-active);
+  color: var(--text-primary);
+  border-color: var(--accent);
+}
+
+.dock-btn[aria-disabled='true'] {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.dock-btn--accent {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: var(--accent);
+  font-weight: 600;
+}
+
+@media (hover: hover) {
+  .dock-btn--accent:hover:not([aria-disabled='true']) {
+    background: var(--accent-bright);
+    color: var(--accent-ink);
+  }
+}
+
+@media (forced-colors: active) {
+  .dock-btn[aria-pressed='true'] {
+    background: Highlight;
+    color: HighlightText;
+    border-color: Highlight;
+  }
+}

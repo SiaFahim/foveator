@@ -1,0 +1,122 @@
+:root {
+  color-scheme: dark;
+
+  /* Calibrated optical instrument palette — obsidian graphite + optical amber signal */
+  --bg-void: #07080a;
+  --bg-stage: #0b0d11;
+  --surface-glass: rgb(14 16 21 / 0.82);
+  --surface-solid: #11141a;
+  --surface-elevated: #171b23;
+  --surface-hover: color-mix(in oklab, var(--surface-elevated) 84%, white 16%);
+  --surface-active: color-mix(in oklab, var(--accent) 18%, var(--surface-solid));
+
+  /* Borders & non-text UI boundaries (calibrated for crisp readability & WCAG 1.4.11) */
+  --border-subtle: rgb(255 255 255 / 0.10);
+  --border-control: rgb(255 255 255 / 0.24);
+  --border-strong: rgb(255 255 255 / 0.38);
+
+  /* Typography colors (> 4.5:1 against dark glass surfaces) */
+  --text-primary: #f3f4f6;
+  --text-secondary: #a8b0be;
+  --text-muted: #848d9e;
+
+  /* Single calibrated optical accent + functional status tones */
+  --accent: #f0a83c;
+  --accent-bright: #f7be63;
+  --accent-ink: #120d05;
+  --status-lock: #34d399;
+  --status-warn: #f59e0b;
+  --status-error: #f87171;
+
+  /* Typography */
+  --font-sans: 'Space Grotesk', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Geometry */
+  --radius-xs: 6px;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-pill: 999px;
+
+  /* Elevation */
+  --shadow-panel: 0 20px 50px rgb(0 0 0 / 0.55), 0 1px 0 rgb(255 255 255 / 0.06) inset;
+  --shadow-dock: 0 14px 40px rgb(0 0 0 / 0.62), 0 1px 0 rgb(255 255 255 / 0.08) inset;
+
+  --focus-ring: 2px solid var(--accent-bright);
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --surface-glass: #0e1015;
+    --border-subtle: rgb(255 255 255 / 0.26);
+    --border-control: rgb(255 255 255 / 0.52);
+    --text-secondary: #d5dae3;
+    --text-muted: #bcc4d2;
+  }
+}
+
+@media (forced-colors: active) {
+  :root {
+    --bg-void: Canvas;
+    --bg-stage: Canvas;
+    --surface-glass: Canvas;
+    --surface-solid: Canvas;
+    --surface-elevated: Canvas;
+    --border-subtle: CanvasText;
+    --border-control: ButtonText;
+    --border-strong: Highlight;
+    --text-primary: CanvasText;
+    --text-secondary: CanvasText;
+    --text-muted: GrayText;
+    --accent: Highlight;
+    --accent-bright: Highlight;
+    --accent-ink: HighlightText;
+    --focus-ring: 2px solid Highlight;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background-color: var(--bg-void);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow: hidden;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
